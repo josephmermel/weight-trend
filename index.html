@@ -461,11 +461,16 @@ function showTip(e){
 function stats(tab){
   const pts = S[tab]; if (!pts.length) return null;
   const conv = CFG[tab].conv, last = pts[pts.length - 1], first = pts[0];
-  const at = n => { const t = last.day - n * DAY, r = atOrBefore(pts, t); return r && (t - r.day) <= Math.max(3, n) ? r : null; };
+  const at = n => {                       // the reading nearest to n days before the latest, within a tolerance (in days)
+    const t = last.day - n * DAY, tol = Math.max(2, Math.ceil(n / 4)) * DAY; let best = null, bd = Infinity;
+    for (const p of pts) { if (p === last) continue; const d = Math.abs(p.day - t); if (d < bd) { bd = d; best = p; } }
+    return best && bd <= tol ? best : null;
+  };
   const dl = (a, b) => a && b ? conv(a.tr) - conv(b.tr) : null;
   const r3 = at(3), r7 = at(7), r14 = at(14), r21 = at(21);
   let r30 = at(30), n30 = 30;
-  if (!r30 && first !== last && dd(first.day, last.day) >= 14) { r30 = first; n30 = dd(first.day, last.day); }   // short history: measure from the first reading
+  if (!r30 && first !== last && first.day > last.day - 30 * DAY && dd(first.day, last.day) >= 14) { r30 = first; n30 = dd(first.day, last.day); }   // short history: measure from the first reading
+  if (r30) n30 = dd(r30.day, last.day);
   return {last, conv, est: conv(last.tr), d3: dl(last, r3), wk: [dl(r14, r21), dl(r7, r14), dl(last, r7)], rs: [r21, r14, r7, last], d30: dl(last, r30), n30, stale: dd(last.day, parseKey(todayKey()).getTime())};
 }
 const DASH = '<div class="pv"><span class="dash">\u2013</span></div>';
@@ -492,7 +497,7 @@ function drawPanel(){
   h += '<div class="pc pl">Now</div>' + est(A, 'w', false) + est(B, 'b', true);
   h += '<div class="pc pl">3-day change</div>' + `<div class="pc">${dcell(A && A.d3, CFG.w.unit)}</div><div class="pc">${dcell(B && B.d3, 'pts', true)}</div>`;
   h += '<div class="pc pl">7-day change</div>' + `<div class="pc">${weekLine(A, 'var(--c1)', 150, false)}</div><div class="pc">${weekLine(B, 'var(--c2)', 116, true)}</div>`;
-  const note30 = st => st && st.d30 != null && st.n30 < 30 ? `<div class="pn">over ${st.n30} days</div>` : '';
+  const note30 = st => st && st.d30 != null && st.n30 !== 30 ? `<div class="pn">over ${st.n30} days</div>` : '';
   h += '<div class="pc pl">30-day change</div>' + `<div class="pc">${dcell(A && A.d30, CFG.w.unit)}${note30(A)}</div><div class="pc">${dcell(B && B.d30, 'pts', true)}${note30(B)}</div></div>`;
   $('tiles').innerHTML = h;
 }
