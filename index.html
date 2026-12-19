@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Weight Trend</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</body></html>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: log card first (today's numbers), then tabs, summary tiles, the trend chart, and a data section for import/export. */
+:root{
+  --bg:#f4f6f9; --surface:#ffffff; --ink:#12161d; --ink2:#454d5a; --muted:#677080;
+  --grid:#e4e8ee; --line:#d5dae2; --c1:#2a6fb8; --accent:var(--c1); --c2:#c25e12;
+  --warn:#9a5b00; --warnbg:#fff4de; --ok:#1d6b43; --okbg:#e3f4ea; --err:#a5281b; --errbg:#fdeaea;
+  --font:'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1116; --surface:#171b22; --ink:#e8ebf0; --ink2:#b4bac4; --muted:#8a919c;
+  --grid:#262c36; --line:#333b47; --c1:#4a93de; --c2:#cf7f33; --warn:#f0b867; --warnbg:#2c2410;
+  --ok:#7fd4a2; --okbg:#12281c; --err:#ff9b8f; --errbg:#321613; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0e1116; --surface:#171b22; --ink:#e8ebf0; --ink2:#b4bac4; --muted:#8a919c;
+  --grid:#262c36; --line:#333b47; --c1:#4a93de; --c2:#cf7f33; --warn:#f0b867; --warnbg:#2c2410;
+  --ok:#7fd4a2; --okbg:#12281c; --err:#ff9b8f; --errbg:#321613; color-scheme:dark;}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;
+  padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box}body{margin:0}.app{display:flex;flex-direction:column;gap:16px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+h1{font-size:26px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h3{font-size:14px;margin:14px 0 6px}
+.sub{color:var(--ink2);font-size:13px;margin:4px 0 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{font:inherit;font-size:13px;font-weight:500;color:var(--ink2);background:none;border:0;padding:6px 11px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.tile .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.tile .v{font-size:28px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:2px}
+.tile .v small{font-size:14px;font-weight:500;color:var(--ink2);margin-left:3px}
+.tile .n{font-size:12px;color:var(--ink2);margin-top:2px}
+.tile .n.warn{color:var(--warn)}
+.tile .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tile .row .v{font-size:24px}
+.tile.main .v{font-size:32px}
+.spark{flex:none;width:72px;height:28px;overflow:visible}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 14px 10px;min-width:0}
+.card h2{font-size:16px;margin:0;font-weight:600}
+.ch{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;align-items:baseline;margin-bottom:6px}
+.key{display:flex;gap:14px;font-size:12px;color:var(--ink2)}
+.key i{display:inline-block;vertical-align:middle;margin-right:5px}
+.dot{width:7px;height:7px;border-radius:50%;opacity:.55}
+.ln{width:16px;height:3px;border-radius:2px}
+.plot{position:relative;touch-action:pan-y;cursor:grab}
+.plot:active{cursor:grabbing}
+.plot svg{display:block;width:100%;overflow:visible}
+.plot text{font-family:var(--font);font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}
+.plot text.lab{fill:var(--ink);font-size:12px;font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:7px 10px;font-size:12px;line-height:1.4;white-space:nowrap;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.tip b{font-size:14px;font-variant-numeric:tabular-nums}
+.empty{padding:36px 8px;text-align:center;color:var(--muted);font-size:13px}
+.note{border-radius:8px;padding:8px 12px;font-size:13px;margin:0 0 8px;background:var(--warnbg);color:var(--warn)}
+.note.ok{background:var(--okbg);color:var(--ok)}
+.note.err{background:var(--errbg);color:var(--err)}
+.hint{font-size:12px;color:var(--muted);margin:2px 0 6px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{font:inherit;font-size:15px;font-weight:600;color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:8px 14px;margin-bottom:-1px;cursor:pointer}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:2px 0 10px}
+.bar .grow{flex:1 1 auto}
+.nav{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.btn,.nav button{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer;line-height:1.2}
+.btn:disabled,.nav button:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.btn.linkish{border:0;background:none;color:var(--ink2);text-decoration:underline;padding:6px 4px}
+/* log card */
+.entry{border-color:var(--ink);border-width:1.5px}
+.datebar{display:flex;align-items:center;gap:8px}
+.datebar .btn{padding:9px 13px;font-size:15px}
+.dlabel{position:relative;flex:1 1 auto;text-align:center;font-weight:600;font-size:17px;padding:8px 6px;border:1px dashed var(--line);border-radius:8px;cursor:pointer;min-width:0}
+.dlabel input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.strip{display:flex;gap:6px;margin:10px 0 4px}
+.chip{flex:1 1 0;min-width:0;font:inherit;font-size:12px;color:var(--ink2);background:none;border:1px solid var(--line);border-radius:8px;padding:5px 2px;cursor:pointer;text-align:center;line-height:1.25}
+.chip b{display:block;font-size:14px;color:var(--ink)}
+.chip i{display:block;height:6px;font-style:normal;font-size:9px;color:var(--ok)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip[aria-pressed="true"] b,.chip[aria-pressed="true"] i{color:var(--bg)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600;min-width:0}
+.fld input{font:inherit;font-size:30px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;width:100%;box-sizing:border-box;text-transform:none}
+.fld input::placeholder{color:var(--muted);opacity:.55;font-weight:500}
+.fld.w input:focus{border-color:var(--c1)}.fld.b input:focus{border-color:var(--c2)}
+.actions{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+.actions .primary{flex:1 1 auto;padding:13px 16px;font-size:16px}
+.err{color:var(--err);font-size:13px;margin:8px 0 0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;z-index:20;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+/* data section */
+details{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600;font-size:14px}
+.tw{max-height:340px;overflow:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:5px 10px;border-bottom:1px solid var(--grid)}
+th:first-child,td:first-child{text-align:left}
+th{position:sticky;top:0;background:var(--surface);color:var(--muted);font-weight:600}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.map label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+select,textarea,input[type=file]{font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:100%;box-sizing:border-box}
+textarea{width:100%;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}
+footer{font-size:12px;color:var(--muted);line-height:1.55}
+[hidden]{display:none!important}
+@media (max-width:640px){h1{font-size:22px}
+.tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tile.main{grid-column:1/-1}.tile{padding:10px}
+.tile .row{flex-direction:column;align-items:flex-start;gap:2px}.tile .row .v{font-size:22px}.spark{width:100%;height:26px}.tile .k{font-size:11px;letter-spacing:.03em}
+.fld input{font-size:26px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Weight &amp; body fat</h1>
+      <p class="sub" id="sub">Loading…</p>
+    </div>
+    <div class="seg" role="group" aria-label="Weight unit" id="unitSeg"><button data-v="lb">lb</button><button data-v="kg">kg</button></div>
+  </header>
+  <section class="card" id="gate" hidden>
+    <h2>Sign in</h2>
+    <p class="sub">Sign in with your Google account to load and save your readings. They are stored in a private app folder in your own Google Drive, and only you can see them.</p>
+    <div class="actions"><button class="btn primary" id="signin" type="button" disabled>Sign in with Google</button></div>
+    <p class="hint" id="gatemsg">Loading Google sign-in…</p>
+  </section>
+  <div class="app" id="app">
+  <div id="notices"></div>
+
+  <section class="card entry" id="entry" aria-label="Log a reading">
+    <div class="datebar">
+      <button class="btn" id="dprev" aria-label="Previous day">&#9664;</button>
+      <label class="dlabel"><span id="dtext"></span><input type="date" id="dpick" aria-label="Pick a date"></label>
+      <button class="btn" id="dnext" aria-label="Next day">&#9654;</button>
+      <button class="btn" id="dtoday">Today</button>
+    </div>
+    <div class="strip" id="strip" role="group" aria-label="Recent days"></div>
+    <form id="eform" autocomplete="off">
+      <div class="fields">
+        <label class="fld w"><span id="wlab">Weight (lb)</span><input id="inw" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off"></label>
+        <label class="fld b"><span>Body fat (%)</span><input id="inb" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off"></label>
+      </div>
+      <p class="err" id="eerr" hidden></p>
+      <div class="actions">
+        <button class="btn primary" id="save" type="submit">Save</button>
+        <button class="btn linkish" id="clear" type="button" hidden>Clear this day</button>
+      </div>
+    </form>
+  </section>
+
+  <div class="tabs" role="tablist" aria-label="Measure">
+    <button id="tabw" role="tab" data-v="w">Weight</button><button id="tabb" role="tab" data-v="b">Body fat</button>
+  </div>
+  <section class="tiles" id="tiles" aria-label="Summary"></section>
+
+  <section class="card">
+    <div class="ch"><h2 id="ct"></h2>
+      <div class="key"><span><i class="dot" id="kd"></i>Daily reading</span><span><i class="ln" id="kl"></i>Trend</span></div></div>
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Window" id="rangeSeg">
+        <button data-v="7">7 days</button><button data-v="30">30 days</button><button data-v="90">90 days</button><button data-v="180">6 months</button>
+      </div>
+      <div class="nav"><button id="prev" aria-label="Earlier">&#9664;</button><span id="rl"></span><button id="next" aria-label="Later">&#9654;</button></div>
+      <button class="btn" id="latest">Latest</button>
+      <span class="grow"></span>
+      <div class="seg" role="group" aria-label="Y axis scale" id="ySeg">
+        <button data-v="fit" title="Zoom the vertical axis to the visible window">Fit window</button><button data-v="full" title="Use the same vertical axis for every window">Full range</button>
+      </div>
+    </div>
+    <div class="plot" id="plot"></div>
+    <p class="hint">Drag the chart sideways, or use the arrows, to move back in time.</p>
+  </section>
+
+  <details id="tbl"><summary>Daily values in this window</summary><div class="tw" id="tw"></div></details>
+
+  <details id="data"><summary>Import &amp; export</summary>
+    <h3>Import an iHealth CSV</h3>
+    <p class="hint">Export your data from the iHealth app as a CSV file, then choose it here. Nothing is saved until you press Import.</p>
+    <div class="row"><input type="file" id="ifile" accept=".csv,.txt,text/csv,text/plain" aria-label="CSV file"><button class="btn" id="ipt" type="button">Paste text instead</button></div>
+    <div id="ipwrap" hidden><textarea id="ipaste" rows="5" placeholder="Paste the CSV contents here" aria-label="Pasted CSV"></textarea><div class="row"><button class="btn" id="iparse" type="button">Read pasted text</button></div></div>
+    <div id="imap" hidden></div>
+    <div id="iprev"></div>
+    <div class="row" id="igowrap" hidden>
+      <label class="row" style="margin:0"><input type="checkbox" id="irep"> Replace days that already have a value</label>
+      <button class="btn primary" id="igo" type="button" disabled>Import</button>
+    </div>
+    <p class="note" id="imsg" hidden></p>
+    <h3>Export</h3>
+    <div class="row"><button class="btn" id="exp" type="button">Download CSV</button><span class="hint" id="exphint"></span></div>
+    <textarea id="expout" rows="5" readonly hidden aria-label="Exported CSV"></textarea>
+  </details>
+
+  <footer><p id="foot"></p><p id="acctline"><span id="acct"></span> · <span id="syncst"></span> · <button class="btn linkish" id="signout" type="button">Sign out</button></p></footer>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const DAY = 864e5, LB = 2.20462, GAP = 21;
+const pad = n => String(n).padStart(2, '0');
+const keyOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (k, n) => { const d = parseKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
+const todayKey = () => keyOf(new Date());
+const norm = t => { const d = new Date(t + 12 * 36e5); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+const dd = (a, b) => Math.round((b - a) / DAY);
+const fD = (t, o) => new Date(t).toLocaleDateString(undefined, o || {month:'short', day:'numeric'});
+const fFull = t => new Date(t).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric', year:'numeric'});
+const minus = s => s.replace('-', '\u2212');
+const f1 = v => v.toFixed(1);
+const sgn = (v, dp) => { const s = v.toFixed(dp); return Number(s) === 0 ? (0).toFixed(dp) : minus((v > 0 ? '+' : '') + s); };
+const parseNum = s => { s = String(s).trim().replace(/[^\d.,\-]/g, ''); if (!s) return null; if (s.includes(',') && !s.includes('.')) s = s.replace(',', '.'); else s = s.replace(/,/g, ''); const n = parseFloat(s); return isFinite(n) ? n : null; };
+const SRCNAME = {m:'Entered by hand', i:'iHealth import'};
+const srcName = s => SRCNAME[s] || 'Entered by hand';
+
+/* ---------- state ---------- */
+const state = {tab:'w', range:'30', y:'fit', unit:'lb'};
+try { Object.assign(state, JSON.parse(localStorage.getItem('wt-state')) || {}); } catch(e){}
+if (!['w','b'].includes(state.tab)) state.tab = 'w';
+if (!['7','30','90','180'].includes(String(state.range))) state.range = '30';
+state.range = String(state.range); if (!['lb','kg'].includes(state.unit)) state.unit = 'lb';
+const saveState = () => { try { localStorage.setItem('wt-state', JSON.stringify(state)); } catch(e){} };
+
+let DAYS = new Map();            // 'YYYY-MM-DD' -> {w: kg|null, b: pct|null, s: 'm'|'i'}
+let MODE = 'pending';            // 'db' | 'local' | 'pending'
+let CANWRITE = true, DB = null, DL = null, loaded = false, loadTimer = 0;
+let selDate = todayKey();
+const OFF = {w:0, b:0};
+const wconv = kg => state.unit === 'lb' ? kg * LB : kg;
+const CFG = {
+  w:{cur:'Current Weight Estimate', get title(){ return 'Weight (' + state.unit + ')'; }, get unit(){ return state.unit; }, color:'var(--c1)', conv:wconv, get minSpan(){ return state.unit === 'lb' ? 3 : 1.4; }, cn:'Weight'},
+  b:{cur:'Current Body Fat Estimate', title:'Body fat (%)', unit:'%', color:'var(--c2)', conv:v => v, minSpan:2, cn:'Body fat'}
+};
+
+/* ---------- storage: one JSON file in the signed-in person's Google Drive app-data folder, cached on this device ---------- */
+const CLIENT_ID = '881864200699-d6evpvu897m44kj8vbk6vti34ltjk5g0.apps.googleusercontent.com';
+const SCOPE = 'https://www.googleapis.com/auth/drive.appdata openid email';
+const FILE = 'weighttrend.json';
+let ACCT = null, TOKEN = null, TOKEN_EXP = 0, tokenClient = null, SYNC = 'idle', SYNCMSG = '', syncTimer = 0, syncing = false, again = false, fileId = null;
+let LOCAL = {months:{}, dirty:false, rev:0};
+const ckey = sub => 'wt-cache-' + sub;
+function loadCache(sub){ try { const c = JSON.parse(localStorage.getItem(ckey(sub))); LOCAL = c && c.months ? Object.assign({dirty:false, rev:0}, c) : {months:{}, dirty:false, rev:0}; } catch(e){ LOCAL = {months:{}, dirty:false, rev:0}; } }
+function saveCache(){ if (!ACCT) return; try { localStorage.setItem(ckey(ACCT.sub), JSON.stringify(LOCAL)); } catch(e){ throw {message:'This browser would not save the data.'}; } }
+function rebuildFrom(months){            // months: {'2026-12': {days:{'19':{w,b,s,t}}}}
+  const m = new Map();
+  for (const id of Object.keys(months)) {
+    const days = (months[id] && months[id].days) || {};
+    for (const d of Object.keys(days)) {
+      const v = days[d] || {}; const w = typeof v.w === 'number' ? v.w : null, b = typeof v.b === 'number' ? v.b : null;
+      if (w == null && b == null) continue;
+      m.set(id + '-' + d, {w, b, s: v.s || 'm'});
+    }
+  }
+  DAYS = m;
+}
+function mergeMonths(a, b){              // newest write per day wins; on a tie b wins
+  const out = {};
+  for (const src of [a, b]) for (const [id, m] of Object.entries(src || {})) {
+    const o = out[id] || (out[id] = {days:{}});
+    for (const [d, v] of Object.entries((m && m.days) || {})) { const c = o.days[d]; if (!c || (v.t || 0) >= (c.t || 0)) o.days[d] = v; }
+  }
+  return out;
+}
+function putMonth(id, patch){            // writes to the device cache at once, then syncs to Drive shortly after
+  if (!ACCT) return Promise.reject({message:'Sign in first.'});
+  const cur = LOCAL.months[id] || (LOCAL.months[id] = {days:{}}), t = Date.now();
+  for (const d of Object.keys(patch.days)) cur.days[d] = Object.assign({}, cur.days[d] || {}, patch.days[d], {t});
+  LOCAL.dirty = true; LOCAL.rev = (LOCAL.rev || 0) + 1;
+  try { saveCache(); } catch(e) { return Promise.reject(e); }
+  scheduleSync(); return Promise.resolve();
+}
+function applyOptimistic(key, vals){
+  const cur = DAYS.get(key) || {w:null, b:null, s:'m'}; const nv = Object.assign({}, cur, vals);
+  if (nv.w == null && nv.b == null) DAYS.delete(key); else DAYS.set(key, nv);
+}
+const writeDay = (key, vals) => { applyOptimistic(key, vals); const [y, m, d] = key.split('-'); return putMonth(y + '-' + m, {days:{[d]: vals}}); };
+
+/* Drive */
+const hasToken = () => !!TOKEN && Date.now() < TOKEN_EXP - 30000;
+async function gfetch(url, opts){
+  opts = opts || {}; const r = await fetch(url, Object.assign({}, opts, {headers: Object.assign({}, opts.headers || {}, {Authorization: 'Bearer ' + TOKEN})}));
+  if (r.status === 401) { TOKEN = null; TOKEN_EXP = 0; const e = new Error('Signed out'); e.auth = true; throw e; }
+  if (!r.ok) throw new Error('Google Drive answered ' + r.status);
+  return r;
+}
+async function findFile(){ const r = await gfetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q=' + encodeURIComponent("name='" + FILE + "'")); const j = await r.json(); return j.files && j.files[0] ? j.files[0].id : null; }
+async function downloadFile(id){ const r = await gfetch('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media'); return r.json(); }
+async function uploadFile(json){
+  if (fileId) { await gfetch('https://www.googleapis.com/upload/drive/v3/files/' + fileId + '?uploadType=media', {method:'PATCH', headers:{'Content-Type':'application/json'}, body:json}); return; }
+  const bd = 'wtboundary', mp = '--' + bd + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({name:FILE, parents:['appDataFolder']}) + '\r\n--' + bd + '\r\nContent-Type: application/json\r\n\r\n' + json + '\r\n--' + bd + '--';
+  const r = await gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {method:'POST', headers:{'Content-Type':'multipart/related; boundary=' + bd}, body:mp});
+  fileId = (await r.json()).id;
+}
+function setSync(st, msg){ SYNC = st; SYNCMSG = msg || ''; if (ACCT) renderAll(true); }
+function scheduleSync(){ clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 1200); }
+async function syncNow(){
+  if (!ACCT) return;
+  if (!hasToken()) { if (tokenClient) { try { tokenClient.requestAccessToken({prompt:'none', login_hint:ACCT.email}); } catch(e){} } setSync('auth'); return; }
+  if (syncing) { again = true; return; }
+  syncing = true; setSync('syncing');
+  try {
+    if (!fileId) fileId = await findFile();
+    let remote = {}; if (fileId) { const j = await downloadFile(fileId); remote = (j && j.months) || {}; }
+    LOCAL.months = mergeMonths(remote, LOCAL.months);                 // no await between merge and snapshot
+    const startRev = LOCAL.rev || 0, needUpload = LOCAL.dirty || !fileId, snapshot = JSON.stringify({version:1, months:LOCAL.months});
+    rebuildFrom(LOCAL.months);
+    if (needUpload) await uploadFile(snapshot);
+    if ((LOCAL.rev || 0) === startRev) LOCAL.dirty = false; else again = true;
+    saveCache(); setSync('ok');
+  } catch(e) {
+    if (e && e.auth) setSync('auth'); else setSync('error', (e && e.message) || 'network problem');
+  }
+  syncing = false; renderAll(true);
+  if (again) { again = false; scheduleSync(); }
+}
+/* Google sign-in */
+async function onToken(resp){
+  if (!resp || resp.error || !resp.access_token) { setSync('auth'); $('gatemsg').textContent = resp && resp.error ? 'Sign-in did not finish (' + resp.error + ').' : ''; return; }
+  TOKEN = resp.access_token; TOKEN_EXP = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
+  try {
+    const u = await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {headers:{Authorization:'Bearer ' + TOKEN}})).json();
+    if (!u.sub) throw new Error('no id');
+    if (!ACCT || ACCT.sub !== u.sub) { ACCT = {sub:u.sub, email:u.email || ''}; fileId = null; loadCache(ACCT.sub); rebuildFrom(LOCAL.months); try { localStorage.setItem('wt-last-acct', JSON.stringify(ACCT)); } catch(e){} }
+  } catch(e) { if (!ACCT) { $('gatemsg').textContent = 'Could not read your Google account. Try again.'; return; } }
+  renderAll(false); syncNow();
+}
+function whenGsi(cb, tries){ if (window.google && google.accounts && google.accounts.oauth2) return cb(); if ((tries || 0) > 50) { $('gatemsg').textContent = 'Google sign-in could not load. Check your connection and reload.'; return; } setTimeout(() => whenGsi(cb, (tries || 0) + 1), 200); }
+function signIn(){ if (!tokenClient) return; tokenClient.requestAccessToken(ACCT ? {prompt:'', login_hint:ACCT.email} : {prompt:'select_account'}); }
+function signOut(){
+  if (LOCAL.dirty && !confirm('Some changes have not synced to Google Drive yet. Sign out anyway? They will be lost.')) return;
+  try { if (TOKEN && window.google) google.accounts.oauth2.revoke(TOKEN, () => {}); } catch(e){}
+  try { if (ACCT) localStorage.removeItem(ckey(ACCT.sub)); localStorage.removeItem('wt-last-acct'); } catch(e){}
+  TOKEN = null; TOKEN_EXP = 0; ACCT = null; fileId = null; DAYS = new Map(); LOCAL = {months:{}, dirty:false, rev:0}; SYNC = 'idle'; renderAll(false);
+}
+function boot(){
+  try { const a = JSON.parse(localStorage.getItem('wt-last-acct')); if (a && a.sub) { ACCT = a; loadCache(a.sub); rebuildFrom(LOCAL.months); } } catch(e){}
+  MODE = ACCT ? 'drive' : 'local'; loaded = true; renderAll(false);
+  whenGsi(() => {
+    tokenClient = google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID, scope:SCOPE, callback:onToken, error_callback:e => { setSync('auth'); if (e && e.type !== 'popup_closed') $('gatemsg').textContent = 'Sign-in problem: ' + (e.type || 'unknown'); }});
+    $('signin').disabled = false; $('gatemsg').textContent = '';
+    if (ACCT) tokenClient.requestAccessToken({prompt:'none', login_hint:ACCT.email});
+  });
+}
+$('signin').addEventListener('click', signIn); $('signout').addEventListener('click', signOut);
+$('notices').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; if (b.dataset.act === 'signin') signIn(); else syncNow(); });
+window.addEventListener('online', () => { if (ACCT) scheduleSync(); });
+
+/* ---------- series + trend ---------- */
+function series(type){
+  const arr = [];
+  for (const [k, v] of DAYS) { const val = v[type]; if (val == null) continue; arr.push({key:k, day:parseKey(k).getTime(), v:val, s:v.s}); }
+  arr.sort((a, b) => a.day - b.day);
+  let tr = 0, prev = null;
+  for (const p of arr) { if (prev === null) tr = p.v; else tr += (1 - Math.pow(.9, Math.max(1, dd(prev, p.day)))) * (p.v - tr); p.tr = tr; prev = p.day; }
+  return arr;
+}
+let S = {w:[], b:[]};
+const atOrBefore = (pts, day) => { let r = null; for (const p of pts) { if (p.day <= day) r = p; else break; } return r; };
+
+/* ---------- chart ---------- */
+function niceStep(raw){ const p = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+function xTicks(start, end, W){
+  const span = dd(start, end), out = [], max = W < 480 ? 4 : 6;
+  if (span <= 10) { for (let t = start; t <= end + 1; t = norm(t + DAY)) out.push({t, l: fD(t)}); return (out.length > 5 && W < 480) ? out.filter((_, i) => i % 2 === 0) : out; }
+  if (span > 100) {
+    const s = new Date(start); let d = new Date(s.getFullYear(), s.getMonth() + (s.getDate() > 1 ? 1 : 0), 1); const months = Math.max(1, Math.ceil((span / 30.4) / max));
+    while (d.getTime() <= end) { out.push({t:d.getTime(), l:d.toLocaleDateString(undefined, {month:'short', ...(span > 400 ? {year:'2-digit'} : {})})}); d = new Date(d.getFullYear(), d.getMonth() + months, 1); }
+  } else { const n = W < 480 ? 3 : 5; for (let i = 0; i <= n; i++) { const t = start + (end - start) * i / n; out.push({t:norm(t), l:fD(t)}); } }
+  return out;
+}
+function windowOf(tab){
+  const pts = S[tab], range = Number(state.range);
+  const anchor = pts.length ? pts[pts.length - 1].day : parseKey(todayKey()).getTime();
+  const maxOff = pts.length ? Math.max(0, dd(pts[0].day, anchor)) : 0;
+  OFF[tab] = Math.max(0, Math.min(maxOff, OFF[tab]));
+  const end = norm(anchor - OFF[tab] * DAY), start = norm(end - (range - 1) * DAY);
+  return {pts, range, anchor, maxOff, end, start};
+}
+let ctx = null;
+function drawChart(){
+  const cfg = CFG[state.tab], host = $('plot'), win = windowOf(state.tab), {pts, start, end, range} = win, conv = cfg.conv;
+  $('rl').textContent = fD(start, {month:'short', day:'numeric', ...(new Date(start).getFullYear() !== new Date(end).getFullYear() ? {year:'numeric'} : {})}) + ' \u2013 ' + fD(end, {month:'short', day:'numeric', year:'numeric'});
+  $('prev').disabled = OFF[state.tab] >= win.maxOff; $('next').disabled = $('latest').disabled = OFF[state.tab] <= 0;
+  const W = Math.max(280, host.clientWidth), H = W < 480 ? 230 : 290;
+  const ml = 44, mr = 18, mt = 14, mb = 26, pw = W - ml - mr, ph = H - mt - mb, ip = 6;
+  const vis = pts.filter(p => p.day >= start && p.day <= end);
+  if (!vis.length) { host.innerHTML = '<div class="empty">' + (pts.length ? 'No readings in this window. Use the arrows or Latest to move.' : 'No readings yet. Add today\u2019s numbers above' + (CANWRITE ? ' or import your iHealth CSV below.' : '.')) + '</div>'; ctx = null; return; }
+  let lo, hi;
+  if (state.y === 'full') { const all = pts.flatMap(p => [conv(p.v), conv(p.tr)]); lo = Math.min(...all); hi = Math.max(...all); const pd = Math.max((hi - lo) * .06, .3); lo -= pd; hi += pd; }
+  else { const vals = vis.flatMap(p => [conv(p.v), conv(p.tr)]); lo = Math.min(...vals); hi = Math.max(...vals);
+    const mid = (lo + hi) / 2, span = Math.max(hi - lo, cfg.minSpan * .6) * 1.24; lo = mid - Math.max(span, cfg.minSpan) / 2; hi = mid + Math.max(span, cfg.minSpan) / 2; }
+  const step = niceStep((hi - lo) / 4); lo = Math.floor(lo / step + 1e-9) * step; hi = Math.ceil(hi / step - 1e-9) * step;
+  const X = t => ml + ip + (end === start ? (pw - 2 * ip) / 2 : (t - start) / (end - start) * (pw - 2 * ip)), Y = v => mt + (1 - (v - lo) / (hi - lo)) * ph;
+  const dp = step < 1 ? 1 : 0; let g = '';
+  for (let v = lo; v <= hi + 1e-9; v += step) { const y = Y(v); g += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="1"/><text x="${ml - 8}" y="${y + 4}" text-anchor="end">${v.toFixed(dp)}</text>`; }
+  for (const k of xTicks(start, end, W)) if (k.t >= start - 1 && k.t <= end + 1) g += `<text x="${X(k.t)}" y="${H - 6}" text-anchor="middle">${k.l}</text>`;
+  let d = '', prev = null;
+  vis.forEach(p => { d += (prev === null || dd(prev, p.day) > GAP ? 'M' : 'L') + X(p.day).toFixed(1) + ' ' + Y(conv(p.tr)).toFixed(1) + ' '; prev = p.day; });
+  const dots = vis.map(p => `<circle cx="${X(p.day).toFixed(1)}" cy="${Y(conv(p.v)).toFixed(1)}" r="${range <= 30 ? 3.2 : 2.6}" fill="${cfg.color}" opacity=".5"/>`).join('');
+  const last = vis[vis.length - 1], lx = X(last.day), ly = Y(conv(last.tr));
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${cfg.cn} chart, ${fD(start)} to ${fD(end)}">${g}
+    <path d="${d}" fill="none" stroke="${cfg.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${dots}
+    <circle cx="${lx}" cy="${ly}" r="4.5" fill="${cfg.color}" stroke="var(--surface)" stroke-width="2"/>
+    <text class="lab" x="${Math.min(lx, W - mr)}" y="${ly - 10}" text-anchor="end">${f1(conv(last.tr))}</text>
+    <line id="cx" y1="${mt}" y2="${mt + ph}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>
+    <circle id="hd" r="5" fill="${cfg.color}" stroke="var(--surface)" stroke-width="2" visibility="hidden"/></svg><div class="tip" hidden></div>`;
+  ctx = {W, H, pw: pw - 2 * ip, X, Y, vis, conv, unit: cfg.unit, range, svg: host.querySelector('svg')};
+}
+function hideTip(){ const tip = $('plot').querySelector('.tip'), svg = $('plot').querySelector('svg'); if (tip) tip.hidden = true; if (svg) { svg.querySelector('#cx').setAttribute('visibility', 'hidden'); svg.querySelector('#hd').setAttribute('visibility', 'hidden'); } }
+function showTip(e){
+  const c = ctx; if (!c) return; const host = $('plot'), tip = host.querySelector('.tip'), cx = c.svg.querySelector('#cx'), hd = c.svg.querySelector('#hd');
+  const r = c.svg.getBoundingClientRect(), px = (e.clientX - r.left) * (c.W / r.width);
+  let b = c.vis[0], bd = 1e9; for (const p of c.vis) { const dx = Math.abs(c.X(p.day) - px); if (dx < bd) { bd = dx; b = p; } }
+  const x = c.X(b.day), y = c.Y(c.conv(b.v));
+  cx.setAttribute('x1', x); cx.setAttribute('x2', x); cx.setAttribute('visibility', 'visible'); hd.setAttribute('cx', x); hd.setAttribute('cy', y); hd.setAttribute('visibility', 'visible');
+  tip.innerHTML = `${fFull(b.day)}<br><b>${f1(c.conv(b.v))} ${c.unit}</b> reading<br>${f1(c.conv(b.tr))} ${c.unit} trend<br>${srcName(b.s)}`; tip.hidden = false;
+  const tw = tip.offsetWidth, sx = x * (r.width / c.W);
+  tip.style.left = Math.max(0, Math.min(r.width - tw, sx - tw / 2)) + 'px'; tip.style.top = Math.max(0, y * (r.height / c.H) - tip.offsetHeight - 12) + 'px';
+}
+
+/* ---------- tiles ---------- */
+function sparkSeg(pts, last, n){ const seg = pts.filter(p => p.day >= last.day - n * DAY && p.day <= last.day), ref = atOrBefore(pts, last.day - n * DAY); if (ref && !seg.includes(ref)) seg.unshift(ref); return seg; }
+function spark(seg, color, span, conv){   // shared vertical scale, dashed line at the starting value
+  if (seg.length < 2) return '';
+  const w = 72, h = 28, v = seg.map(p => conv(p.tr)), mid = (Math.min(...v) + Math.max(...v)) / 2, lo = mid - span / 2, t0 = seg[0].day, t1 = seg[seg.length - 1].day;
+  const X = t => 3 + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (w - 6), Y = x => 3 + (1 - (x - lo) / span) * (h - 6);
+  const d = seg.map((p, i) => (i ? 'L' : 'M') + X(p.day).toFixed(1) + ' ' + Y(conv(p.tr)).toFixed(1)).join(' ');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><line x1="0" x2="${w}" y1="${Y(v[0]).toFixed(1)}" y2="${Y(v[0]).toFixed(1)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 3" opacity=".8"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(t1)}" cy="${Y(v[v.length - 1]).toFixed(1)}" r="3" fill="${color}"/></svg>`;
+}
+function drawTiles(){
+  const cfg = CFG[state.tab], pts = S[state.tab], conv = cfg.conv;
+  if (!pts.length) { $('tiles').innerHTML = ''; return; }
+  const last = pts[pts.length - 1], stale = dd(last.day, parseKey(todayKey()).getTime());
+  let h = `<div class="tile main"><div class="k">${cfg.cur}</div><div class="v">${f1(conv(last.tr))}<small>${cfg.unit}</small></div>
+    <div class="n${stale > 14 ? ' warn' : ''}">Latest reading ${f1(conv(last.v))} ${cfg.unit}, ${fD(last.day)}${stale > 14 ? ' (' + stale + ' days ago)' : ''}</div></div>`;
+  const segs = {}; let span = cfg.minSpan * .5;
+  for (const n of [3, 7, 30]) { segs[n] = sparkSeg(pts, last, n); if (segs[n].length > 1) { const v = segs[n].map(p => conv(p.tr)); span = Math.max(span, Math.max(...v) - Math.min(...v)); } }
+  span *= 1.15;
+  for (const n of [3, 7, 30]) {
+    const ref = atOrBefore(pts, last.day - n * DAY), ok = ref && dd(ref.day, last.day) - n <= Math.max(3, n);
+    const delta = ok ? conv(last.tr) - conv(ref.tr) : null;
+    h += `<div class="tile"><div class="k">${n}-day change</div><div class="row"><div class="v">${delta === null ? '\u2013' : sgn(delta, 1)}<small>${delta === null ? '' : (state.tab === 'b' ? 'pts' : cfg.unit)}</small></div>${ok ? spark(segs[n], cfg.color, span, conv) : ''}</div>
+      <div class="n">${ok ? 'Trend vs ' + fD(ref.day) : 'Not enough readings'}</div></div>`;
+  }
+  $('tiles').innerHTML = h;
+}
+function drawTable(){
+  const cfg = CFG[state.tab], {pts, start, end} = windowOf(state.tab), rows = pts.filter(p => p.day >= start && p.day <= end).reverse();
+  $('tw').innerHTML = `<table><thead><tr><th>Date</th><th>${cfg.title}</th><th>Trend</th><th>Source</th>${CANWRITE ? '<th></th>' : ''}</tr></thead><tbody>` +
+    rows.map(p => `<tr><td>${fD(p.day, {month:'short', day:'numeric', year:'numeric'})}</td><td>${f1(cfg.conv(p.v))}</td><td>${f1(cfg.conv(p.tr))}</td><td>${srcName(p.s)}</td>${CANWRITE ? `<td><button class="btn linkish" data-edit="${p.key}">Edit</button></td>` : ''}</tr>`).join('') + '</tbody></table>';
+}
+
+/* ---------- log card ---------- */
+function relLabel(k){
+  const t = todayKey(), full = fFull(parseKey(k).getTime());
+  if (k === t) return 'Today \u00b7 ' + fD(parseKey(k).getTime(), {weekday:'short', month:'short', day:'numeric'});
+  if (k === addDays(t, -1)) return 'Yesterday \u00b7 ' + fD(parseKey(k).getTime(), {weekday:'short', month:'short', day:'numeric'});
+  return full;
+}
+function lastKnown(field){ let best = null; for (const [k, v] of DAYS) if (v[field] != null && k <= selDate && (!best || k > best.k)) best = {k, v:v[field]}; if (!best) for (const [k, v] of DAYS) if (v[field] != null && (!best || k > best.k)) best = {k, v:v[field]}; return best ? best.v : null; }
+function fillEntry(){
+  const cur = DAYS.get(selDate) || {w:null, b:null};
+  $('inw').value = cur.w != null ? f1(wconv(cur.w)) : ''; $('inb').value = cur.b != null ? f1(cur.b) : '';
+  const lw = lastKnown('w'), lb = lastKnown('b');
+  $('inw').placeholder = lw != null ? f1(wconv(lw)) : (state.unit === 'lb' ? '165.0' : '75.0'); $('inb').placeholder = lb != null ? f1(lb) : '25.0';
+  $('wlab').textContent = 'Weight (' + state.unit + ')';
+  $('clear').hidden = !(cur.w != null || cur.b != null); $('eerr').hidden = true;
+}
+function drawEntry(keepInputs){
+  const t = todayKey(); if (selDate > t) selDate = t;
+  $('dtext').textContent = relLabel(selDate); $('dpick').value = selDate; $('dpick').max = t;
+  $('dnext').disabled = selDate >= t; $('dtoday').hidden = selDate === t;
+  let end = t; if (selDate < addDays(t, -6)) end = addDays(selDate, 3) > t ? t : addDays(selDate, 3);
+  let h = ''; for (let i = 6; i >= 0; i--) { const k = addDays(end, -i), d = parseKey(k), v = DAYS.get(k);
+    h += `<button class="chip" type="button" data-day="${k}" aria-pressed="${k === selDate}" aria-label="${fFull(d.getTime())}${v ? ', logged' : ', not logged'}">${d.toLocaleDateString(undefined, {weekday:'narrow'})}<b>${d.getDate()}</b><i>${v ? '\u25cf' : ''}</i></button>`; }
+  $('strip').innerHTML = h;
+  $('save').textContent = selDate < t ? 'Save & next day' : 'Save';
+  if (!keepInputs) fillEntry(); else { $('clear').hidden = !DAYS.has(selDate); }
+}
+function goDate(k, focus){ selDate = k; drawEntry(false); if (focus) $('inw').focus(); }
+let toastT = 0;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2200); }
+function entryError(msg){ const e = $('eerr'); e.textContent = msg; e.hidden = false; }
+$('eform').addEventListener('submit', async ev => {
+  ev.preventDefault(); if (!CANWRITE) return;
+  const wv = parseNum($('inw').value), bv = parseNum($('inb').value), had = DAYS.get(selDate) || {w:null, b:null};
+  const hasW = $('inw').value.trim() !== '', hasB = $('inb').value.trim() !== '';
+  if (!hasW && !hasB) { entryError('Enter a weight, a body-fat percentage, or both.'); return; }
+  if (hasW && wv == null) { entryError('That weight is not a number.'); return; }
+  if (hasB && bv == null) { entryError('That body fat is not a number.'); return; }
+  let kg = null; if (hasW) { kg = state.unit === 'lb' ? wv / LB : wv; if (kg < 20 || kg > 400) { entryError('That weight looks off. Check the number and the lb/kg setting.'); return; } kg = Math.round(kg * 1000) / 1000; }
+  if (hasB && (bv < 2 || bv > 75)) { entryError('Body fat should be between 2 and 75 %.'); return; }
+  const vals = {w: hasW ? kg : (had.w != null && !hasW ? null : null), b: hasB ? Math.round(bv * 10) / 10 : null, s: 'm'};
+  // an emptied field clears that value; a filled one replaces it
+  $('save').disabled = true;
+  try { await writeDay(selDate, vals); toast('Saved ' + fD(parseKey(selDate).getTime(), {weekday:'short', month:'short', day:'numeric'}));
+    const t = todayKey(); renderAll(true);
+    if (selDate < t) goDate(addDays(selDate, 1), true); else drawEntry(false);
+  } catch(e) { entryError('Could not save: ' + (e && e.message || 'try again') + (MODE === 'db' ? '' : '')); }
+  $('save').disabled = false;
+});
+$('inw').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('inb').focus(); } });
+$('clear').addEventListener('click', async () => { if (!CANWRITE) return; try { await writeDay(selDate, {w:null, b:null, s:'m'}); toast('Cleared'); renderAll(); } catch(e) { entryError('Could not clear: ' + (e && e.message || 'try again')); } });
+$('dprev').addEventListener('click', () => goDate(addDays(selDate, -1)));
+$('dnext').addEventListener('click', () => goDate(addDays(selDate, 1)));
+$('dtoday').addEventListener('click', () => goDate(todayKey()));
+$('dpick').addEventListener('change', e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) goDate(e.target.value); });
+$('strip').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b) goDate(b.dataset.day, true); });
+$('tw').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) { goDate(b.dataset.edit, true); $('entry').scrollIntoView({behavior:'smooth', block:'start'}); } });
+window.addEventListener('focus', () => { if (document.activeElement && /INPUT/.test(document.activeElement.tagName)) return; drawEntry(true); });
+
+/* ---------- import ---------- */
+let IMP = null;
+function parseCSV(text){
+  text = text.replace(/^\uFEFF/, ''); const first = (text.split(/\r?\n/).find(l => l.trim()) || '');
+  const cnt = c => first.split(c).length - 1; const delim = [',', ';', '\t'].sort((a, b) => cnt(b) - cnt(a))[0];
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) { const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true; else if (c === delim) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); cell = ''; if (row.some(x => x.trim() !== '')) rows.push(row); row = []; }
+    else cell += c; }
+  row.push(cell); if (row.some(x => x.trim() !== '')) rows.push(row);
+  return rows;
+}
+function startImport(text){
+  const all = parseCSV(text); $('imsg').hidden = true;
+  if (all.length < 2) { IMP = null; $('imap').hidden = true; $('igowrap').hidden = true; $('iprev').innerHTML = '<p class="note err">That file looks empty or is not a CSV.</p>'; return; }
+  let hi = all.findIndex((r, i) => i < 15 && r.some(c => /date|time|measured|recorded/i.test(c)) && r.some(c => /weight|fat|bmi/i.test(c))); if (hi < 0) hi = 0;
+  const hdr = all[hi].map(h => h.trim()), rows = all.slice(hi + 1), lc = hdr.map(h => h.toLowerCase());
+  const find = (re, ex) => lc.findIndex(h => re.test(h) && !(ex && ex.test(h)));
+  let dateCol = find(/date/); if (dateCol < 0) dateCol = find(/time|measured|recorded/);
+  let timeCol = find(/^time$|time of|clock/); if (timeCol === dateCol) timeCol = -1;
+  const weightCol = find(/weight/, /bmi|goal|target|change/);
+  let bfCol = find(/body\s*fat|bodyfat|fat\s*(%|percent|rate|ratio)|^fat/); if (bfCol < 0) bfCol = find(/fat/, /mass|free|visceral|subcut/);
+  const unitCol = find(/^unit/);
+  IMP = {hdr, rows, sel:{date:dateCol, time:timeCol, w:weightCol, b:bfCol, unit:'auto', order:'auto'}, unitCol};
+  buildMapping(); computeImport();
+}
+function selectEl(id, label, opts, val){
+  const wrap = document.createElement('label'); wrap.textContent = label; const s = document.createElement('select'); s.id = id;
+  for (const [v, t] of opts) { const o = document.createElement('option'); o.value = String(v); o.textContent = t; if (String(v) === String(val)) o.selected = true; s.appendChild(o); }
+  wrap.appendChild(s); return wrap;
+}
+function buildMapping(){
+  const {hdr, sel} = IMP, cols = hdr.map((h, i) => [i, h || ('Column ' + (i + 1))]), none = [[-1, '(none)']], m = $('imap'); m.hidden = false; m.innerHTML = '';
+  const grid = document.createElement('div'); grid.className = 'map';
+  grid.append(selectEl('m_date', 'Date column', cols, sel.date), selectEl('m_time', 'Time column (optional)', none.concat(cols), sel.time),
+    selectEl('m_w', 'Weight column', none.concat(cols), sel.w), selectEl('m_b', 'Body fat column', none.concat(cols), sel.b),
+    selectEl('m_unit', 'Weight unit in file', [['auto', 'Detect'], ['kg', 'kg'], ['lb', 'lb']], sel.unit),
+    selectEl('m_order', 'Date order', [['auto', 'Detect'], ['mdy', 'Month/Day/Year'], ['dmy', 'Day/Month/Year']], sel.order));
+  m.appendChild(grid);
+  grid.addEventListener('change', () => { IMP.sel = {date:+$('m_date').value, time:+$('m_time').value, w:+$('m_w').value, b:+$('m_b').value, unit:$('m_unit').value, order:$('m_order').value}; computeImport(); });
+}
+function parseTS(str, timeStr, order){
+  const s = String(str || '').trim(); if (!s) return null; let y, m, d, hh = 0, mi = 0, ss = 0, x, rest = '';
+  if (/^\d{13}$/.test(s) || /^\d{10}$/.test(s)) { const t = new Date(s.length === 10 ? +s * 1000 : +s); y = t.getFullYear(); m = t.getMonth() + 1; d = t.getDate(); hh = t.getHours(); mi = t.getMinutes(); ss = t.getSeconds(); }
+  else if ((x = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(.*)$/))) { y = +x[1]; m = +x[2]; d = +x[3]; rest = x[4]; }
+  else if ((x = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})(.*)$/))) { let a = +x[1], b = +x[2]; y = +x[3]; if (y < 100) y += 2000; if (order === 'dmy') { d = a; m = b; } else { m = a; d = b; } rest = x[4]; }
+  else { const t = Date.parse(s); if (isNaN(t)) return null; const dt = new Date(t); y = dt.getFullYear(); m = dt.getMonth() + 1; d = dt.getDate(); hh = dt.getHours(); mi = dt.getMinutes(); }
+  const tm = (rest + ' ' + (timeStr || '')).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?/);
+  if (tm) { hh = +tm[1]; mi = +tm[2]; ss = +(tm[3] || 0); if (tm[4]) { const pm = /p/i.test(tm[4]); if (pm && hh < 12) hh += 12; if (!pm && hh === 12) hh = 0; } }
+  if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 1990 && y <= 2100)) return null;
+  return {key: y + '-' + pad(m) + '-' + pad(d), ms: new Date(y, m - 1, d, hh, mi, ss).getTime()};
+}
+function computeImport(){
+  const {rows, sel, hdr, unitCol} = IMP; let order = sel.order;
+  if (order === 'auto') { order = 'mdy'; for (const r of rows) { const x = String(r[sel.date] || '').match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.]\d{2,4}/); if (x && +x[1] > 12) { order = 'dmy'; break; } } }
+  let unit = sel.unit, unitNote = '';
+  if (unit === 'auto') {
+    const h = sel.w >= 0 ? hdr[sel.w].toLowerCase() : '';
+    if (/\bkg\b|kilo/.test(h)) { unit = 'kg'; unitNote = 'from the column name'; } else if (/\blbs?\b|pound/.test(h)) { unit = 'lb'; unitNote = 'from the column name'; }
+    else if (unitCol >= 0 && rows.length) { const u = String(rows[0][unitCol] || '').toLowerCase(); if (/kg/.test(u)) { unit = 'kg'; unitNote = 'from the unit column'; } else if (/lb/.test(u)) { unit = 'lb'; unitNote = 'from the unit column'; } }
+    if (unit === 'auto') { const v = rows.map(r => parseNum(r[sel.w])).filter(n => n != null).sort((a, b) => a - b); const med = v.length ? v[Math.floor(v.length / 2)] : 0; unit = med >= 100 ? 'lb' : 'kg'; unitNote = 'guessed from the values (median ' + med.toFixed(0) + ')'; }
+  }
+  const byDay = new Map(); let badDate = 0, ignored = 0; const asc = rows.length < 2 ? true : true;
+  rows.forEach((r, i) => {
+    if (sel.date < 0) return; const ts = parseTS(r[sel.date], sel.time >= 0 ? r[sel.time] : '', order); if (!ts) { badDate++; return; }
+    let w = sel.w >= 0 ? parseNum(r[sel.w]) : null, b = sel.b >= 0 ? parseNum(r[sel.b]) : null;
+    let ru = unit; if (sel.unit === 'auto' && unitCol >= 0) { const u = String(r[unitCol] || '').toLowerCase(); if (/kg/.test(u)) ru = 'kg'; else if (/lb/.test(u)) ru = 'lb'; }
+    if (w != null) { w = ru === 'lb' ? w / LB : w; if (w < 20 || w > 400) { w = null; ignored++; } }
+    if (b != null && (b < 2 || b > 75)) { b = null; ignored++; }
+    if (w == null && b == null) return;
+    const cur = byDay.get(ts.key) || {w:null, b:null, wms:-1, bms:-1, wr:0, br:0};
+    if (w != null && (ts.ms > cur.wms || (ts.ms === cur.wms && i > cur.wr))) { cur.w = Math.round(w * 1000) / 1000; cur.wms = ts.ms; cur.wr = i; }
+    if (b != null && (ts.ms > cur.bms || (ts.ms === cur.bms && i > cur.br))) { cur.b = Math.round(b * 10) / 10; cur.bms = ts.ms; cur.br = i; }
+    byDay.set(ts.key, cur);
+  });
+  IMP.days = byDay; IMP.unit = unit;
+  const keys = [...byDay.keys()].sort(), nW = keys.filter(k => byDay.get(k).w != null).length, nB = keys.filter(k => byDay.get(k).b != null).length;
+  let h = '';
+  if (!keys.length) h = '<p class="note err">No usable rows found. Check the column choices above' + (badDate ? ' (' + badDate + ' rows had a date I could not read)' : '') + '.</p>';
+  else {
+    h = `<p class="note ok">Found <b>${keys.length}</b> days (${nW} with weight, ${nB} with body fat) from ${fD(parseKey(keys[0]).getTime(), {month:'short', day:'numeric', year:'numeric'})} to ${fD(parseKey(keys[keys.length - 1]).getTime(), {month:'short', day:'numeric', year:'numeric'})}. Weight read as <b>${unit}</b>${unitNote ? ' (' + unitNote + ')' : ''}.${badDate ? ' ' + badDate + ' rows skipped (unreadable date).' : ''}${ignored ? ' ' + ignored + ' implausible values ignored.' : ''}</p>`;
+    const show = keys.slice(-5).reverse();
+    h += '<div class="tw" style="max-height:none"><table><thead><tr><th>Date</th><th>Weight (' + state.unit + ')</th><th>Body fat (%)</th></tr></thead><tbody>' + show.map(k => { const v = byDay.get(k); return `<tr><td>${fD(parseKey(k).getTime(), {month:'short', day:'numeric', year:'numeric'})}</td><td>${v.w != null ? f1(wconv(v.w)) : ''}</td><td>${v.b != null ? f1(v.b) : ''}</td></tr>`; }).join('') + '</tbody></table></div><p class="hint">Showing the 5 most recent days found.</p>';
+  }
+  $('iprev').innerHTML = h; $('igowrap').hidden = !keys.length || !CANWRITE; $('igo').disabled = !keys.length;
+}
+$('igo').addEventListener('click', async () => {
+  if (!IMP || !IMP.days || !CANWRITE) return; const replace = $('irep').checked, months = {}; let added = 0, replaced = 0, skipped = 0;
+  for (const [k, v] of IMP.days) {
+    const cur = DAYS.get(k) || {w:null, b:null}, vals = {}; let touched = false;
+    for (const f of ['w', 'b']) { if (v[f] == null) continue; if (cur[f] != null && !replace) { skipped++; continue; } if (cur[f] != null) replaced++; vals[f] = v[f]; touched = true; }
+    if (!touched) continue; if (!(cur.w != null || cur.b != null)) added++; vals.s = 'i';
+    const [y, m, d] = k.split('-'); (months[y + '-' + m] || (months[y + '-' + m] = {days:{}})).days[d] = vals;
+  }
+  const ids = Object.keys(months).sort(); $('igo').disabled = true; const msg = $('imsg'); msg.className = 'note'; msg.hidden = false;
+  try {
+    for (let i = 0; i < ids.length; i++) { msg.textContent = 'Importing\u2026 ' + (i + 1) + ' of ' + ids.length + ' months'; for (const d of Object.keys(months[ids[i]].days)) applyOptimistic(ids[i] + '-' + d, months[ids[i]].days[d]); await putMonth(ids[i], months[ids[i]]); }
+    msg.className = 'note ok'; msg.textContent = 'Imported ' + added + ' new days' + (replaced ? ', replaced ' + replaced + ' values' : '') + (skipped ? ', kept ' + skipped + ' existing values' : '') + '.';
+    renderAll(); toast('Import finished');
+  } catch(e) { msg.className = 'note err'; msg.textContent = 'Import stopped: ' + (e && e.message || 'unknown error') + '. Whatever was already saved is kept; you can run the import again.'; }
+  $('igo').disabled = false;
+});
+function readFile(f){ const r = new FileReader(); r.onload = () => startImport(String(r.result)); r.onerror = () => { $('iprev').innerHTML = '<p class="note err">Could not read that file.</p>'; }; r.readAsText(f); }
+$('ifile').addEventListener('change', e => { if (e.target.files[0]) readFile(e.target.files[0]); });
+$('ipt').addEventListener('click', () => { $('ipwrap').hidden = !$('ipwrap').hidden; });
+$('iparse').addEventListener('click', () => startImport($('ipaste').value));
+
+/* ---------- export ---------- */
+function csvText(){
+  const rows = ['date,weight_kg,weight_lb,body_fat_pct,source']; for (const k of [...DAYS.keys()].sort()) { const v = DAYS.get(k); rows.push([k, v.w != null ? v.w.toFixed(2) : '', v.w != null ? (v.w * LB).toFixed(1) : '', v.b != null ? v.b.toFixed(1) : '', srcName(v.s)].join(',')); }
+  return rows.join('\n') + '\n';
+}
+$('exp').addEventListener('click', () => {
+  const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([csvText()], {type:'text/csv'})); link.download = 'weight-trend.csv';
+  document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+
+/* ---------- render + controls ---------- */
+function renderAll(keepInputs){
+  saveState(); S = {w: series('w'), b: series('b')};
+  const cfg = CFG[state.tab]; document.documentElement.style.setProperty('--accent', cfg.color);
+  $('tabw').setAttribute('aria-selected', String(state.tab === 'w')); $('tabb').setAttribute('aria-selected', String(state.tab === 'b'));
+  for (const [id, key] of [['rangeSeg', 'range'], ['ySeg', 'y'], ['unitSeg', 'unit']]) $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state[key])));
+  $('gate').hidden = !!ACCT; $('app').hidden = !ACCT;
+  if (!ACCT) { $('sub').textContent = 'Sign in to continue'; return; }
+  $('ct').textContent = cfg.title; $('kd').style.background = cfg.color; $('kl').style.background = cfg.color;
+  const lastAny = Math.max(0, ...['w', 'b'].map(k => S[k].length ? S[k][S[k].length - 1].day : 0));
+  $('sub').textContent = lastAny ? 'Last reading ' + fFull(lastAny) : 'No readings yet';
+  let n = '';
+  if (SYNC === 'auth') n += '<p class="note">' + (LOCAL.dirty ? 'Changes are saved on this device but not synced yet. ' : 'Not connected to Google Drive. ') + '<button class="btn" data-act="signin" type="button">Sign in to sync</button></p>';
+  else if (SYNC === 'error') n += '<p class="note err">Could not sync with Google Drive (' + String(SYNCMSG).replace(/[<>&"]/g, '') + '). Your changes are saved on this device. <button class="btn" data-act="retry" type="button">Retry</button></p>';
+  $('notices').innerHTML = n;
+  $('syncst').textContent = SYNC === 'syncing' ? 'Syncing\u2026' : SYNC === 'ok' ? (LOCAL.dirty ? 'Saving\u2026' : 'Synced to Google Drive') : SYNC === 'error' ? 'Sync problem' : SYNC === 'auth' ? 'Not synced' : '';
+  $('acct').textContent = ACCT.email;
+  $('foot').textContent = 'Readings are stored in a private app folder in your own Google Drive. The trend is a smoothed daily average.';
+  drawEntry(keepInputs !== false && document.activeElement && ['inw', 'inb'].includes(document.activeElement.id)); drawTiles(); drawChart(); drawTable();
+}
+
+for (const [id, key] of [['rangeSeg', 'range'], ['ySeg', 'y'], ['unitSeg', 'unit']]) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { state[key] = b.dataset.v; renderAll(false); if (IMP && IMP.days) computeImport(); } });
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { state.tab = b.dataset.v; renderAll(true); } });
+const move = v => { OFF[state.tab] = v; drawChart(); drawTable(); };
+$('prev').addEventListener('click', () => move(OFF[state.tab] + Number(state.range)));
+$('next').addEventListener('click', () => move(OFF[state.tab] - Number(state.range)));
+$('latest').addEventListener('click', () => move(0));
+const plot = $('plot'); let drag = null, raf2 = 0;
+plot.addEventListener('pointerdown', e => { drag = {x:e.clientX, off:OFF[state.tab], moved:false}; try { plot.setPointerCapture(e.pointerId); } catch(_){} });
+plot.addEventListener('pointermove', e => {
+  if (drag && ctx) { const dx = e.clientX - drag.x; if (Math.abs(dx) > 4) drag.moved = true;
+    if (drag.moved) { hideTip(); const r = ctx.svg.getBoundingClientRect(), days = Math.round(dx * (ctx.W / r.width) / ctx.pw * (ctx.range - 1));
+      cancelAnimationFrame(raf2); raf2 = requestAnimationFrame(() => { const n = drag.off + days; if (n !== OFF[state.tab]) move(n); }); return; } }
+  showTip(e);
+});
+const endDrag = () => { drag = null; };
+plot.addEventListener('pointerup', endDrag); plot.addEventListener('pointercancel', endDrag); plot.addEventListener('pointerleave', hideTip);
+let rz; new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { drawChart(); }); }).observe(document.querySelector('.wrap'));
+boot();
+</script>
