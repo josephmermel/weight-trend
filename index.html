@@ -561,10 +561,13 @@ function buildMapping(){
   m.appendChild(grid);
   grid.addEventListener('change', () => { IMP.sel = {date:+$('m_date').value, time:+$('m_time').value, w:+$('m_w').value, b:+$('m_b').value, unit:$('m_unit').value, order:$('m_order').value}; computeImport(); });
 }
+const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 function parseTS(str, timeStr, order){
   const s = String(str || '').trim(); if (!s) return null; let y, m, d, hh = 0, mi = 0, ss = 0, x, rest = '';
   if (/^\d{13}$/.test(s) || /^\d{10}$/.test(s)) { const t = new Date(s.length === 10 ? +s * 1000 : +s); y = t.getFullYear(); m = t.getMonth() + 1; d = t.getDate(); hh = t.getHours(); mi = t.getMinutes(); ss = t.getSeconds(); }
   else if ((x = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(.*)$/))) { y = +x[1]; m = +x[2]; d = +x[3]; rest = x[4]; }
+  else if ((x = s.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})(.*)$/)) && MONTHS.indexOf(x[1].slice(0, 3).toLowerCase()) >= 0) { y = +x[3]; m = MONTHS.indexOf(x[1].slice(0, 3).toLowerCase()) + 1; d = +x[2]; rest = x[4]; }
+  else if ((x = s.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})(.*)$/)) && MONTHS.indexOf(x[2].slice(0, 3).toLowerCase()) >= 0) { y = +x[3]; m = MONTHS.indexOf(x[2].slice(0, 3).toLowerCase()) + 1; d = +x[1]; rest = x[4]; }
   else if ((x = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})(.*)$/))) { let a = +x[1], b = +x[2]; y = +x[3]; if (y < 100) y += 2000; if (order === 'dmy') { d = a; m = b; } else { m = a; d = b; } rest = x[4]; }
   else { const t = Date.parse(s); if (isNaN(t)) return null; const dt = new Date(t); y = dt.getFullYear(); m = dt.getMonth() + 1; d = dt.getDate(); hh = dt.getHours(); mi = dt.getMinutes(); }
   const tm = (rest + ' ' + (timeStr || '')).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?/);
@@ -591,7 +594,7 @@ function computeImport(){
     if (b != null && (b < 2 || b > 75)) { b = null; ignored++; }
     if (w == null && b == null) return;
     const cur = byDay.get(ts.key) || {w:null, b:null, wms:-1, bms:-1, wr:0, br:0};
-    if (w != null && (ts.ms > cur.wms || (ts.ms === cur.wms && i > cur.wr))) { cur.w = Math.round(w * 1000) / 1000; cur.wms = ts.ms; cur.wr = i; }
+    if (w != null && (ts.ms > cur.wms || (ts.ms === cur.wms && ((b != null && !cur.wb) || (!!(b != null) === !!cur.wb && i > cur.wr))))) { cur.w = Math.round(w * 1000) / 1000; cur.wms = ts.ms; cur.wr = i; cur.wb = b != null; }
     if (b != null && (ts.ms > cur.bms || (ts.ms === cur.bms && i > cur.br))) { cur.b = Math.round(b * 10) / 10; cur.bms = ts.ms; cur.br = i; }
     byDay.set(ts.key, cur);
   });
