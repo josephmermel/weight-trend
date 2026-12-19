@@ -54,7 +54,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .pc{min-width:0}
 .pc.ph{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:-6px}
 .pc.ph i{width:8px;height:8px;border-radius:50%;display:inline-block}
-.pc.pl{font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding-top:5px}
+.pc.pl{line-height:1.25;font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding-top:5px}
 .pv{font-size:26px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
 .pv small{font-size:13px;font-weight:600;color:var(--muted);margin-left:3px;letter-spacing:0}
 .pv .dash{color:var(--muted);font-weight:500}
@@ -490,10 +490,10 @@ function drawPanel(){
     const c = CFG[t], sameDay = A && st.last.day === A.last.day, note = 'Reading ' + f1(st.conv(st.last.v)) + (!sec || !sameDay ? ' \u00b7 ' + fD(st.last.day) : '') + (st.stale > 14 ? ' (' + st.stale + 'd ago)' : '');
     return `<div class="pc"><div class="pv big${sec ? ' sec' : ''}">${f1(st.est)}<small>${c.unit}</small></div><div class="pn${st.stale > 14 ? ' warn' : ''}">${note}</div></div>`; };
   h += '<div class="pc pl">Now</div>' + est(A, 'w', false) + est(B, 'b', true);
-  h += '<div class="pc pl">3 day</div>' + `<div class="pc">${dcell(A && A.d3, CFG.w.unit)}</div><div class="pc">${dcell(B && B.d3, 'pts', true)}</div>`;
-  h += '<div class="pc pl">Weekly</div>' + `<div class="pc">${weekLine(A, 'var(--c1)', 150, false)}</div><div class="pc">${weekLine(B, 'var(--c2)', 116, true)}</div>`;
+  h += '<div class="pc pl">3-day change</div>' + `<div class="pc">${dcell(A && A.d3, CFG.w.unit)}</div><div class="pc">${dcell(B && B.d3, 'pts', true)}</div>`;
+  h += '<div class="pc pl">7-day change</div>' + `<div class="pc">${weekLine(A, 'var(--c1)', 150, false)}</div><div class="pc">${weekLine(B, 'var(--c2)', 116, true)}</div>`;
   const note30 = st => st && st.d30 != null && st.n30 < 30 ? `<div class="pn">over ${st.n30} days</div>` : '';
-  h += '<div class="pc pl">30 day</div>' + `<div class="pc">${dcell(A && A.d30, CFG.w.unit)}${note30(A)}</div><div class="pc">${dcell(B && B.d30, 'pts', true)}${note30(B)}</div></div>`;
+  h += '<div class="pc pl">30-day change</div>' + `<div class="pc">${dcell(A && A.d30, CFG.w.unit)}${note30(A)}</div><div class="pc">${dcell(B && B.d30, 'pts', true)}${note30(B)}</div></div>`;
   $('tiles').innerHTML = h;
 }
 function drawTable(){
