@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: log card first (today's numbers), then tabs, summary tiles, the trend chart, and a data section for import/export. */
+/* Layout: collapsed add-reading card, summary panel (weight and body fat), chart tabs, trend chart, then import/export. */
 :root{
   --bg:#f4f6f9; --surface:#ffffff; --ink:#12161d; --ink2:#454d5a; --muted:#677080;
   --grid:#e4e8ee; --line:#d5dae2; --c1:#2a6fb8; --accent:var(--c1); --c2:#c25e12;
@@ -33,16 +33,21 @@ h3{font-size:14px;margin:14px 0 6px}
 .seg button:last-child{border-right:0}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
-.tile .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
-.tile .v{font-size:28px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:2px}
-.tile .v small{font-size:14px;font-weight:500;color:var(--ink2);margin-left:3px}
-.tile .n{font-size:12px;color:var(--ink2);margin-top:2px}
-.tile .n.warn{color:var(--warn)}
-.tile .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.tile .row .v{font-size:24px}
-.tile.main .v{font-size:32px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px 14px 8px}
+.pg{display:grid;grid-template-columns:minmax(58px,.7fr) 1fr 1fr;column-gap:12px}
+.pc{padding:9px 0;border-top:1px solid var(--grid);min-width:0}
+.pc.ph{border-top:0;padding:6px 0 4px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;display:flex;align-items:center;gap:6px}
+.pc.ph i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.pc.pl{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;line-height:1.3}
+.pc.pl span{display:block;font-weight:400;text-transform:none;letter-spacing:0;font-size:11px}
+.pv{font-size:22px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.2}
+.pv.big{font-size:30px}
+.pv small{font-size:12px;font-weight:500;color:var(--ink2);margin-left:3px}
+.pv .dash{color:var(--muted);font-weight:500}
+.pn{font-size:11px;color:var(--ink2);margin-top:1px}.pn.warn{color:var(--warn)}
+.wk{display:block;width:100%;height:auto;max-width:150px}
+.wk text{font-family:var(--font);font-size:11px;fill:var(--ink2);font-variant-numeric:tabular-nums}
+.wk text.cur{fill:var(--ink);font-weight:700}.wk text.cap{font-size:8.5px;fill:var(--muted)}
 .spark{flex:none;width:72px;height:28px;overflow:visible}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 14px 10px;min-width:0}
 .card h2{font-size:16px;margin:0;font-weight:600}
@@ -74,7 +79,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
 .btn.linkish{border:0;background:none;color:var(--ink2);text-decoration:underline;padding:6px 4px}
 /* log card */
-.entry{border-color:var(--ink);border-width:1.5px}
+.entry{border-color:var(--ink);border-width:1.5px;padding:0}
+.entry details{background:none;border:0;border-radius:0;padding:0}
+.entry summary{display:flex;align-items:center;gap:10px;padding:13px 14px;list-style:none;cursor:pointer;font-weight:700;font-size:16px}
+.entry summary::-webkit-details-marker{display:none}
+.entry .plus{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-size:20px;line-height:1;transition:transform .15s}
+.entry details[open] .plus{transform:rotate(45deg)}
+.entry .stx{display:flex;flex-direction:column;gap:1px;min-width:0}.entry .sstat{font-size:12px;font-weight:500;color:var(--muted)}
+.entry .ebody{padding:0 14px 14px}
+.seg.sm button{padding:5px 10px;font-size:12px;font-weight:600}
+.seg.ic button{padding:4px 8px;display:inline-flex;align-items:center}.seg.ic svg{width:18px;height:18px;fill:currentColor}
+.btn.sm{padding:4px 10px;font-size:12px}
+.bar2{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 6px}
 .datebar{display:flex;align-items:center;gap:8px}
 .datebar .btn{padding:9px 13px;font-size:15px}
 .dlabel{position:relative;flex:1 1 auto;text-align:center;font-weight:600;font-size:17px;padding:8px 6px;border:1px dashed var(--line);border-radius:8px;cursor:pointer;min-width:0}
@@ -110,8 +126,8 @@ textarea{width:100%;font-family:ui-monospace,Menlo,monospace;font-size:12px}
 footer{font-size:12px;color:var(--muted);line-height:1.55}
 [hidden]{display:none!important}
 @media (max-width:640px){h1{font-size:22px}
-.tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tile.main{grid-column:1/-1}.tile{padding:10px}
-.tile .row{flex-direction:column;align-items:flex-start;gap:2px}.tile .row .v{font-size:22px}.spark{width:100%;height:26px}.tile .k{font-size:11px;letter-spacing:.03em}
+.pg{grid-template-columns:62px 1fr 1fr;column-gap:8px}.pv.big{font-size:26px}
+.tile .k{font-size:11px;letter-spacing:.03em}
 .fld input{font-size:26px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
@@ -132,7 +148,10 @@ footer{font-size:12px;color:var(--muted);line-height:1.55}
   <div class="app" id="app">
   <div id="notices"></div>
 
-  <section class="card entry" id="entry" aria-label="Log a reading">
+  <section class="card entry" id="entry" aria-label="Add a reading">
+    <details id="entryd">
+      <summary><span class="plus" aria-hidden="true">+</span><span class="stx"><span>Add a weight reading</span><span class="sstat" id="todaystat"></span></span></summary>
+      <div class="ebody">
     <div class="datebar">
       <button class="btn" id="dprev" aria-label="Previous day">&#9664;</button>
       <label class="dlabel"><span id="dtext"></span><input type="date" id="dpick" aria-label="Pick a date"></label>
@@ -151,29 +170,32 @@ footer{font-size:12px;color:var(--muted);line-height:1.55}
         <button class="btn linkish" id="clear" type="button" hidden>Clear this day</button>
       </div>
     </form>
+      </div>
+    </details>
   </section>
+
+  <section class="panel" id="tiles" aria-label="Summary"></section>
 
   <div class="tabs" role="tablist" aria-label="Measure">
     <button id="tabw" role="tab" data-v="w">Weight</button><button id="tabb" role="tab" data-v="b">Body fat</button>
   </div>
-  <section class="tiles" id="tiles" aria-label="Summary"></section>
 
   <section class="card">
     <div class="ch"><h2 id="ct"></h2>
-      <div class="key"><span><i class="dot" id="kd"></i>Daily reading</span><span><i class="ln" id="kl"></i>Trend</span></div></div>
+      <div class="key"><span><i class="dot" id="kd"></i>Reading</span><span><i class="ln" id="kl"></i>Trend</span></div></div>
     <div class="bar">
-      <div class="seg" role="group" aria-label="Window" id="rangeSeg">
-        <button data-v="7">7 days</button><button data-v="30">30 days</button><button data-v="90">90 days</button><button data-v="180">6 months</button>
+      <div class="seg sm" role="group" aria-label="Window" id="rangeSeg">
+        <button data-v="7" title="7 days">7D</button><button data-v="30" title="30 days">30D</button><button data-v="90" title="3 months">3M</button><button data-v="180" title="6 months">6M</button>
       </div>
-      <div class="nav"><button id="prev" aria-label="Earlier">&#9664;</button><span id="rl"></span><button id="next" aria-label="Later">&#9654;</button></div>
-      <button class="btn" id="latest">Latest</button>
       <span class="grow"></span>
-      <div class="seg" role="group" aria-label="Y axis scale" id="ySeg">
-        <button data-v="fit" title="Zoom the vertical axis to the visible window">Fit window</button><button data-v="full" title="Use the same vertical axis for every window">Full range</button>
+      <div class="seg ic" role="group" aria-label="Vertical scale" id="ySeg">
+        <button data-v="fit" title="Zoom to this window" aria-label="Zoom vertical scale to this window"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 18.59L8.83 20 12 16.83 15.17 20l1.41-1.41L12 14l-4.59 4.59zm9.18-13.18L15.17 4 12 7.17 8.83 4 7.41 5.41 12 10l4.59-4.59z"/></svg></button><button data-v="full" title="Same scale for all time" aria-label="Use the full range as vertical scale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.83L15.17 9l1.41-1.41L12 3 7.41 7.59 8.83 9 12 5.83zm0 12.34L8.83 15l-1.41 1.41L12 21l4.59-4.59L15.17 15 12 18.17z"/></svg></button>
       </div>
     </div>
+    <div class="bar2"><div class="nav"><button id="prev" aria-label="Earlier">&#9664;</button><span id="rl"></span><button id="next" aria-label="Later">&#9654;</button></div><button class="btn sm" id="latest">Latest</button></div>
     <div class="plot" id="plot"></div>
-    <p class="hint">Drag the chart sideways, or use the arrows, to move back in time.</p>
+  </section>
+
   </section>
 
   <details id="tbl"><summary>Daily values in this window</summary><div class="tw" id="tw"></div></details>
@@ -422,41 +444,48 @@ function showTip(e){
   let b = c.vis[0], bd = 1e9; for (const p of c.vis) { const dx = Math.abs(c.X(p.day) - px); if (dx < bd) { bd = dx; b = p; } }
   const x = c.X(b.day), y = c.Y(c.conv(b.v));
   cx.setAttribute('x1', x); cx.setAttribute('x2', x); cx.setAttribute('visibility', 'visible'); hd.setAttribute('cx', x); hd.setAttribute('cy', y); hd.setAttribute('visibility', 'visible');
-  tip.innerHTML = `${fFull(b.day)}<br><b>${f1(c.conv(b.v))} ${c.unit}</b> reading<br>${f1(c.conv(b.tr))} ${c.unit} trend<br>${srcName(b.s)}`; tip.hidden = false;
+  tip.innerHTML = `${fFull(b.day)}<br><b>${f1(c.conv(b.v))} ${c.unit}</b> reading<br>${f1(c.conv(b.tr))} ${c.unit} trend`; tip.hidden = false;
   const tw = tip.offsetWidth, sx = x * (r.width / c.W);
   tip.style.left = Math.max(0, Math.min(r.width - tw, sx - tw / 2)) + 'px'; tip.style.top = Math.max(0, y * (r.height / c.H) - tip.offsetHeight - 12) + 'px';
 }
 
-/* ---------- tiles ---------- */
-function sparkSeg(pts, last, n){ const seg = pts.filter(p => p.day >= last.day - n * DAY && p.day <= last.day), ref = atOrBefore(pts, last.day - n * DAY); if (ref && !seg.includes(ref)) seg.unshift(ref); return seg; }
-function spark(seg, color, span, conv){   // shared vertical scale, dashed line at the starting value
-  if (seg.length < 2) return '';
-  const w = 72, h = 28, v = seg.map(p => conv(p.tr)), mid = (Math.min(...v) + Math.max(...v)) / 2, lo = mid - span / 2, t0 = seg[0].day, t1 = seg[seg.length - 1].day;
-  const X = t => 3 + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (w - 6), Y = x => 3 + (1 - (x - lo) / span) * (h - 6);
-  const d = seg.map((p, i) => (i ? 'L' : 'M') + X(p.day).toFixed(1) + ' ' + Y(conv(p.tr)).toFixed(1)).join(' ');
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><line x1="0" x2="${w}" y1="${Y(v[0]).toFixed(1)}" y2="${Y(v[0]).toFixed(1)}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 3" opacity=".8"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(t1)}" cy="${Y(v[v.length - 1]).toFixed(1)}" r="3" fill="${color}"/></svg>`;
+/* ---------- summary panel ---------- */
+function stats(tab){
+  const pts = S[tab]; if (!pts.length) return null;
+  const conv = CFG[tab].conv, last = pts[pts.length - 1];
+  const at = n => { const t = last.day - n * DAY, r = atOrBefore(pts, t); return r && (t - r.day) <= Math.max(3, n) ? r : null; };
+  const dl = (a, b) => a && b ? conv(a.tr) - conv(b.tr) : null;
+  const r7 = at(7), r14 = at(14), r21 = at(21);
+  return {last, conv, est: conv(last.tr), d3: dl(last, at(3)), wk: [dl(r14, r21), dl(r7, r14), dl(last, r7)], d30: dl(last, at(30)), unit: CFG[tab].unit, stale: dd(last.day, parseKey(todayKey()).getTime())};
 }
-function drawTiles(){
-  const cfg = CFG[state.tab], pts = S[state.tab], conv = cfg.conv;
-  if (!pts.length) { $('tiles').innerHTML = ''; return; }
-  const last = pts[pts.length - 1], stale = dd(last.day, parseKey(todayKey()).getTime());
-  let h = `<div class="tile main"><div class="k">${cfg.cur}</div><div class="v">${f1(conv(last.tr))}<small>${cfg.unit}</small></div>
-    <div class="n${stale > 14 ? ' warn' : ''}">Latest reading ${f1(conv(last.v))} ${cfg.unit}, ${fD(last.day)}${stale > 14 ? ' (' + stale + ' days ago)' : ''}</div></div>`;
-  const segs = {}; let span = cfg.minSpan * .5;
-  for (const n of [3, 7, 30]) { segs[n] = sparkSeg(pts, last, n); if (segs[n].length > 1) { const v = segs[n].map(p => conv(p.tr)); span = Math.max(span, Math.max(...v) - Math.min(...v)); } }
-  span *= 1.15;
-  for (const n of [3, 7, 30]) {
-    const ref = atOrBefore(pts, last.day - n * DAY), ok = ref && dd(ref.day, last.day) - n <= Math.max(3, n);
-    const delta = ok ? conv(last.tr) - conv(ref.tr) : null;
-    h += `<div class="tile"><div class="k">${n}-day change</div><div class="row"><div class="v">${delta === null ? '\u2013' : sgn(delta, 1)}<small>${delta === null ? '' : (state.tab === 'b' ? 'pts' : cfg.unit)}</small></div>${ok ? spark(segs[n], cfg.color, span, conv) : ''}</div>
-      <div class="n">${ok ? 'Trend vs ' + fD(ref.day) : 'Not enough readings'}</div></div>`;
-  }
+const dUnit = t => t === 'b' ? 'pts' : CFG.w.unit;
+const dcell = (v, u) => v == null ? '<div class="pv"><span class="dash">\u2013</span></div>' : '<div class="pv">' + sgn(v, 1) + '<small>' + u + '</small></div>';
+function weekBars(vals, color){
+  if (vals.every(v => v == null)) return '<div class="pv"><span class="dash">\u2013</span></div>';
+  const mx = Math.max(.25, ...vals.filter(v => v != null).map(Math.abs)), z = 20, sc = 15 / mx, xs = [20, 60, 100], caps = ['2w ago', '1w ago', 'this wk'];
+  let g = '<line x1="2" x2="118" y1="' + z + '" y2="' + z + '" stroke="var(--line)"/>';
+  vals.forEach((v, i) => {
+    const cur = i === 2;
+    if (v != null) { const h = Math.max(1.5, Math.abs(v) * sc), y = v >= 0 ? z - h : z; g += `<rect x="${xs[i] - 11}" y="${y}" width="22" height="${h}" rx="2" fill="${color}" opacity="${cur ? 1 : .42}"/>`; }
+    g += `<text class="${cur ? 'cur' : ''}" x="${xs[i]}" y="46" text-anchor="middle">${v == null ? '\u2013' : sgn(v, 1)}</text><text class="cap" x="${xs[i]}" y="58" text-anchor="middle">${caps[i]}</text>`;
+  });
+  return `<svg class="wk" viewBox="0 0 120 62" role="img" aria-label="Weekly change: ${vals.map(v => v == null ? 'no data' : sgn(v, 1)).join(', ')}">${g}</svg>`;
+}
+function drawPanel(){
+  const A = stats('w'), B = stats('b'); let h = '';
+  h += '<div class="pg"><div class="pc ph"></div><div class="pc ph" style="color:var(--c1)"><i style="background:var(--c1)"></i>Weight</div><div class="pc ph" style="color:var(--c2)"><i style="background:var(--c2)"></i>Body fat</div>';
+  const est = (st, t) => { const c = CFG[t]; if (!st) return '<div class="pc"><div class="pv big"><span class="dash">\u2013</span></div><div class="pn">No readings yet</div></div>';
+    return `<div class="pc"><div class="pv big">${f1(st.est)}<small>${c.unit}</small></div><div class="pn${st.stale > 14 ? ' warn' : ''}">Reading ${f1(st.last.v === undefined ? 0 : st.conv(st.last.v))} \u00b7 ${fD(st.last.day)}${st.stale > 14 ? ' (' + st.stale + 'd ago)' : ''}</div></div>`; };
+  h += '<div class="pc pl">Current estimate</div>' + est(A, 'w') + est(B, 'b');
+  h += '<div class="pc pl">3-day change</div>' + `<div class="pc">${dcell(A && A.d3, dUnit('w'))}</div><div class="pc">${dcell(B && B.d3, dUnit('b'))}</div>`;
+  h += '<div class="pc pl">Weekly change<span>3 weeks of trend</span></div>' + `<div class="pc">${weekBars(A ? A.wk : [null, null, null], 'var(--c1)')}</div><div class="pc">${weekBars(B ? B.wk : [null, null, null], 'var(--c2)')}</div>`;
+  h += '<div class="pc pl">30-day change</div>' + `<div class="pc">${dcell(A && A.d30, dUnit('w'))}</div><div class="pc">${dcell(B && B.d30, dUnit('b'))}</div></div>`;
   $('tiles').innerHTML = h;
 }
 function drawTable(){
   const cfg = CFG[state.tab], {pts, start, end} = windowOf(state.tab), rows = pts.filter(p => p.day >= start && p.day <= end).reverse();
-  $('tw').innerHTML = `<table><thead><tr><th>Date</th><th>${cfg.title}</th><th>Trend</th><th>Source</th>${CANWRITE ? '<th></th>' : ''}</tr></thead><tbody>` +
-    rows.map(p => `<tr><td>${fD(p.day, {month:'short', day:'numeric', year:'numeric'})}</td><td>${f1(cfg.conv(p.v))}</td><td>${f1(cfg.conv(p.tr))}</td><td>${srcName(p.s)}</td>${CANWRITE ? `<td><button class="btn linkish" data-edit="${p.key}">Edit</button></td>` : ''}</tr>`).join('') + '</tbody></table>';
+  $('tw').innerHTML = `<table><thead><tr><th>Date</th><th>${cfg.title}</th><th>Trend</th>${CANWRITE ? '<th></th>' : ''}</tr></thead><tbody>` +
+    rows.map(p => `<tr><td>${fD(p.day, {month:'short', day:'numeric', year:'numeric'})}</td><td>${f1(cfg.conv(p.v))}</td><td>${f1(cfg.conv(p.tr))}</td>${CANWRITE ? `<td><button class="btn linkish" data-edit="${p.key}">Edit</button></td>` : ''}</tr>`).join('') + '</tbody></table>';
 }
 
 /* ---------- log card ---------- */
@@ -484,6 +513,7 @@ function drawEntry(keepInputs){
     h += `<button class="chip" type="button" data-day="${k}" aria-pressed="${k === selDate}" aria-label="${fFull(d.getTime())}${v ? ', logged' : ', not logged'}">${d.toLocaleDateString(undefined, {weekday:'narrow'})}<b>${d.getDate()}</b><i>${v ? '\u25cf' : ''}</i></button>`; }
   $('strip').innerHTML = h;
   $('save').textContent = selDate < t ? 'Save & next day' : 'Save';
+  const td = DAYS.get(t); $('todaystat').textContent = td ? 'Today: ' + [td.w != null ? f1(wconv(td.w)) + ' ' + state.unit : '', td.b != null ? f1(td.b) + '%' : ''].filter(Boolean).join(' \u00b7 ') : 'Not logged today';
   if (!keepInputs) fillEntry(); else { $('clear').hidden = !DAYS.has(selDate); }
 }
 function goDate(k, focus){ selDate = k; drawEntry(false); if (focus) $('inw').focus(); }
@@ -504,10 +534,11 @@ $('eform').addEventListener('submit', async ev => {
   $('save').disabled = true;
   try { await writeDay(selDate, vals); toast('Saved ' + fD(parseKey(selDate).getTime(), {weekday:'short', month:'short', day:'numeric'}));
     const t = todayKey(); renderAll(true);
-    if (selDate < t) goDate(addDays(selDate, 1), true); else drawEntry(false);
+    if (selDate < t) goDate(addDays(selDate, 1), true); else { drawEntry(false); $('entryd').open = false; }
   } catch(e) { entryError('Could not save: ' + (e && e.message || 'try again') + (MODE === 'db' ? '' : '')); }
   $('save').disabled = false;
 });
+for (const id of ['inw', 'inb']) $(id).addEventListener('focus', e => { try { e.target.select(); } catch(_){} setTimeout(() => { try { e.target.select(); } catch(_){} }, 0); });
 $('inw').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('inb').focus(); } });
 $('clear').addEventListener('click', async () => { if (!CANWRITE) return; try { await writeDay(selDate, {w:null, b:null, s:'m'}); toast('Cleared'); renderAll(); } catch(e) { entryError('Could not clear: ' + (e && e.message || 'try again')); } });
 $('dprev').addEventListener('click', () => goDate(addDays(selDate, -1)));
@@ -515,7 +546,8 @@ $('dnext').addEventListener('click', () => goDate(addDays(selDate, 1)));
 $('dtoday').addEventListener('click', () => goDate(todayKey()));
 $('dpick').addEventListener('change', e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) goDate(e.target.value); });
 $('strip').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b) goDate(b.dataset.day, true); });
-$('tw').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) { goDate(b.dataset.edit, true); $('entry').scrollIntoView({behavior:'smooth', block:'start'}); } });
+$('tw').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) { $('entryd').open = true; goDate(b.dataset.edit, true); $('entry').scrollIntoView({behavior:'smooth', block:'start'}); } });
+$('entryd').addEventListener('toggle', () => { if ($('entryd').open && !/INPUT/.test((document.activeElement || {}).tagName || '')) $('inw').focus(); });
 window.addEventListener('focus', () => { if (document.activeElement && /INPUT/.test(document.activeElement.tagName)) return; drawEntry(true); });
 
 /* ---------- import ---------- */
@@ -658,7 +690,7 @@ function renderAll(keepInputs){
   $('syncst').textContent = SYNC === 'syncing' ? 'Syncing\u2026' : SYNC === 'ok' ? (LOCAL.dirty ? 'Saving\u2026' : 'Synced to Google Drive') : SYNC === 'error' ? 'Sync problem' : SYNC === 'auth' ? 'Not synced' : '';
   $('acct').textContent = ACCT.email;
   $('foot').textContent = 'Readings are stored in a private app folder in your own Google Drive. The trend is a smoothed daily average.';
-  drawEntry(keepInputs !== false && document.activeElement && ['inw', 'inb'].includes(document.activeElement.id)); drawTiles(); drawChart(); drawTable();
+  drawEntry(keepInputs !== false && document.activeElement && ['inw', 'inb'].includes(document.activeElement.id)); drawPanel(); drawChart(); drawTable();
 }
 
 for (const [id, key] of [['rangeSeg', 'range'], ['ySeg', 'y'], ['unitSeg', 'unit']]) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { state[key] = b.dataset.v; renderAll(false); if (IMP && IMP.days) computeImport(); } });
