@@ -85,7 +85,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .ln{width:16px;height:3px;border-radius:2px}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 6px}
 .bar .grow{flex:1 1 auto}
-.bar2{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 4px}
+.bar2{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;margin:0 0 4px}
+#rl{white-space:nowrap}
 .nav{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .plot{position:relative;touch-action:pan-y;cursor:grab;margin:0 -6px}
 .plot:active{cursor:grabbing}
@@ -198,7 +199,7 @@ footer p{margin:4px 0}
       <div class="key"><span><i class="dot" id="kd"></i>Reading</span><span><i class="ln" id="kl"></i>Trend</span></div></div>
     <div class="bar">
       <div class="seg sm" role="group" aria-label="Window" id="rangeSeg">
-        <button data-v="7" title="7 days">7D</button><button data-v="30" title="30 days">30D</button><button data-v="90" title="3 months">3M</button><button data-v="180" title="6 months">6M</button>
+        <button data-v="7" title="7 days">7D</button><button data-v="30" title="30 days">30D</button><button data-v="90" title="3 months">3M</button><button data-v="180" title="6 months">6M</button><button data-v="365" title="1 year">1Y</button>
       </div>
       <span class="grow"></span>
       <div class="seg ic" role="group" aria-label="Vertical scale" id="ySeg">
@@ -259,7 +260,7 @@ const srcName = s => SRCNAME[s] || 'Entered by hand';
 const state = {tab:'w', range:'30', y:'fit', unit:'lb'};
 try { Object.assign(state, JSON.parse(localStorage.getItem('wt-state')) || {}); } catch(e){}
 if (!['w','b'].includes(state.tab)) state.tab = 'w';
-if (!['7','30','90','180'].includes(String(state.range))) state.range = '30';
+if (!['7','30','90','180','365'].includes(String(state.range))) state.range = '30';
 state.range = String(state.range); if (!['lb','kg'].includes(state.unit)) state.unit = 'lb';
 const saveState = () => { try { localStorage.setItem('wt-state', JSON.stringify(state)); } catch(e){} };
 
@@ -443,7 +444,7 @@ function drawChart(){
   const runs = []; let cr = null, pvd = null;
   vis.forEach(p => { if (pvd === null || dd(pvd, p.day) > GAP) { cr = []; runs.push(cr); } cr.push([X(p.day), Y(conv(p.tr))]); pvd = p.day; });
   const base = mt + ph, area = runs.filter(r => r.length > 1).map(r => 'M' + r[0][0].toFixed(1) + ' ' + base + ' ' + r.map(q => 'L' + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ') + ' L' + r[r.length - 1][0].toFixed(1) + ' ' + base + ' Z').join(' ');
-  const dots = vis.map(p => `<circle cx="${X(p.day).toFixed(1)}" cy="${Y(conv(p.v)).toFixed(1)}" r="${range <= 30 ? 3.2 : 2.6}" fill="${cfg.color}" opacity=".35"/>`).join('');
+  const dots = vis.map(p => `<circle cx="${X(p.day).toFixed(1)}" cy="${Y(conv(p.v)).toFixed(1)}" r="${range <= 30 ? 3.2 : range <= 180 ? 2.6 : 2}" fill="${cfg.color}" opacity=".35"/>`).join('');
   const last = vis[vis.length - 1], lx = X(last.day), ly = Y(conv(last.tr));
   host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${cfg.cn} chart, ${fD(start)} to ${fD(end)}">${g}
     <defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${cfg.color};stop-opacity:.22"/><stop offset="1" style="stop-color:${cfg.color};stop-opacity:0"/></linearGradient></defs><path d="${area}" fill="url(#ga)"/>
