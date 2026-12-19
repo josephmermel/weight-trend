@@ -287,7 +287,8 @@ const hasToken = () => !!TOKEN && Date.now() < TOKEN_EXP - 30000;
 async function gfetch(url, opts){
   opts = opts || {}; const r = await fetch(url, Object.assign({}, opts, {headers: Object.assign({}, opts.headers || {}, {Authorization: 'Bearer ' + TOKEN})}));
   if (r.status === 401) { TOKEN = null; TOKEN_EXP = 0; const e = new Error('Signed out'); e.auth = true; throw e; }
-  if (!r.ok) throw new Error('Google Drive answered ' + r.status);
+  if (!r.ok) { let why = ''; try { const j = await r.json(); const er = j.error || {}; why = ((er.errors && er.errors[0] && er.errors[0].reason) || er.status || '') + (er.message ? ': ' + er.message : ''); } catch(e){}
+    throw new Error('Google Drive answered ' + r.status + (why ? ' (' + why.slice(0, 160) + ')' : '')); }
   return r;
 }
 async function findFile(){ const r = await gfetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q=' + encodeURIComponent("name='" + FILE + "'")); const j = await r.json(); return j.files && j.files[0] ? j.files[0].id : null; }
@@ -323,6 +324,7 @@ async function syncNow(){
 /* Google sign-in */
 async function onToken(resp){
   if (!resp || resp.error || !resp.access_token) { setSync('auth'); $('gatemsg').textContent = resp && resp.error ? 'Sign-in did not finish (' + resp.error + ').' : ''; return; }
+  if (!google.accounts.oauth2.hasGrantedAllScopes(resp, 'https://www.googleapis.com/auth/drive.appdata')) { TOKEN = null; $('gatemsg').textContent = 'Drive access was not granted. Sign in again and tick the box that lets this app store its own data in your Google Drive.'; SYNC = 'auth'; SYNCMSG = 'Drive permission missing'; if (ACCT) renderAll(true); return; }
   TOKEN = resp.access_token; TOKEN_EXP = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
   try {
     const u = await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {headers:{Authorization:'Bearer ' + TOKEN}})).json();
